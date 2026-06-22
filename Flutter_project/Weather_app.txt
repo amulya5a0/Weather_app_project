@@ -1,0 +1,351 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
+void main() {
+  runApp(const WeatherApp());
+}
+
+class WeatherApp extends StatelessWidget {
+  const WeatherApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Weather App',
+      theme: ThemeData(useMaterial3: true, fontFamily: 'Arial'),
+      home: const WeatherScreen(),
+    );
+  }
+}
+
+class WeatherScreen extends StatefulWidget {
+  const WeatherScreen({super.key});
+
+  @override
+  State<WeatherScreen> createState() => _WeatherScreenState();
+}
+
+class _WeatherScreenState extends State<WeatherScreen> {
+  final TextEditingController cityController = TextEditingController(
+    text: "Hyderabad",
+  );
+
+  bool isLoading = false;
+  bool cityNotFound = false;
+
+  String city = "Hyderabad";
+  String temperature = "--";
+  String description = "--";
+  String humidity = "--";
+  String windSpeed = "--";
+  String iconCode = "01d";
+
+  // Replace with your OpenWeatherMap API Key
+  final String apiKey = "ADD_YOUR_API_KEY_HERE";
+
+  @override
+  void initState() {
+    super.initState();
+    fetchWeather(city);
+  }
+
+  Future<void> fetchWeather(String cityName) async {
+    setState(() {
+      isLoading = true;
+      cityNotFound = false;
+    });
+
+    try {
+      final url =
+          "https://api.openweathermap.org/data/2.5/weather?q=$cityName&appid=$apiKey&units=metric";
+
+      final response = await http.get(Uri.parse(url));
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+
+        setState(() {
+          cityNotFound = false;
+          city = data["name"];
+          temperature = data["main"]["temp"].toString();
+          description = data["weather"][0]["description"];
+          humidity = data["main"]["humidity"].toString();
+          windSpeed = data["wind"]["speed"].toString();
+          iconCode = data["weather"][0]["icon"];
+        });
+      } else {
+        setState(() {
+          cityNotFound = true;
+        });
+      }
+    } catch (e) {
+      setState(() {
+        cityNotFound = true;
+      });
+    }
+
+    setState(() {
+      isLoading = false;
+    });
+  }
+
+  Widget infoCard(IconData icon, String title, String value) {
+    return Container(
+      width: 150,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.15),
+        borderRadius: BorderRadius.circular(25),
+        border: Border.all(color: Colors.white24),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, color: Colors.white, size: 35),
+          const SizedBox(height: 10),
+          Text(
+            title,
+            style: const TextStyle(color: Colors.white70, fontSize: 16),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String getCurrentDate() {
+    final now = DateTime.now();
+    return "${now.day}/${now.month}/${now.year}";
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF0F2027), Color(0xFF203A43), Color(0xFF2C5364)],
+          ),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  const SizedBox(height: 10),
+
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        "Weather App",
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 30,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () {
+                          fetchWeather(city);
+                        },
+                        icon: const Icon(Icons.refresh, color: Colors.white),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 25),
+
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(30),
+                      border: Border.all(color: Colors.white24),
+                    ),
+                    child: TextField(
+                      controller: cityController,
+                      style: const TextStyle(color: Colors.white),
+                      decoration: InputDecoration(
+                        border: InputBorder.none,
+                        hintText: "Search city...",
+                        hintStyle: const TextStyle(color: Colors.white70),
+                        suffixIcon: IconButton(
+                          icon: const Icon(Icons.search, color: Colors.white),
+                          onPressed: () {
+                            if (cityController.text.trim().isNotEmpty) {
+                              fetchWeather(cityController.text.trim());
+                            }
+                          },
+                        ),
+                      ),
+                      onSubmitted: (value) {
+                        if (value.trim().isNotEmpty) {
+                          fetchWeather(value.trim());
+                        }
+                      },
+                    ),
+                  ),
+
+                  const SizedBox(height: 40),
+
+                  if (isLoading)
+                    const CircularProgressIndicator(color: Colors.white)
+                  else if (cityNotFound)
+                    Column(
+                      children: const [
+                        SizedBox(height: 60),
+                        Icon(
+                          Icons.location_off,
+                          color: Colors.white,
+                          size: 120,
+                        ),
+                        SizedBox(height: 20),
+                        Text(
+                          "City Not Found",
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 30,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        SizedBox(height: 10),
+                        Text(
+                          "Please enter a valid city name",
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.white70, fontSize: 18),
+                        ),
+                      ],
+                    )
+                  else
+                    Column(
+                      children: [
+                        Text(
+                          getCurrentDate(),
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 18,
+                          ),
+                        ),
+
+                        const SizedBox(height: 15),
+
+                        Container(
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white.withOpacity(0.1),
+                          ),
+                          child: Image.network(
+                            "https://openweathermap.org/img/wn/$iconCode@4x.png",
+                            height: 120,
+                          ),
+                        ),
+
+                        const SizedBox(height: 10),
+
+                        Text(
+                          city,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 36,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+
+                        const SizedBox(height: 10),
+
+                        Text(
+                          "${temperature.split('.').first}°C",
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 80,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+
+                        Text(
+                          description.toUpperCase(),
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 20,
+                            letterSpacing: 1.2,
+                          ),
+                        ),
+
+                        const SizedBox(height: 40),
+
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [
+                            infoCard(
+                              Icons.water_drop,
+                              "Humidity",
+                              "$humidity%",
+                            ),
+                            infoCard(Icons.air, "Wind", "$windSpeed m/s"),
+                          ],
+                        ),
+
+                        const SizedBox(height: 30),
+
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(25),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(25),
+                            border: Border.all(color: Colors.white24),
+                          ),
+                          child: const Column(
+                            children: [
+                              Icon(
+                                Icons.wb_sunny,
+                                size: 55,
+                                color: Colors.amber,
+                              ),
+                              SizedBox(height: 12),
+                              Text(
+                                "Have a Great Day!",
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              SizedBox(height: 8),
+                              Text(
+                                "Stay updated with live weather information anytime and anywhere.",
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 16,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
